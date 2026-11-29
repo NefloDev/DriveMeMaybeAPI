@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.*;
 
@@ -48,6 +49,9 @@ class UserServiceTest {
 
     @Mock
     GroupMapper groupMapper;
+
+    @Mock
+    PasswordEncoder passwordEncoder;
 
     @InjectMocks
     UserService underTest;
@@ -165,13 +169,14 @@ class UserServiceTest {
 
             given(repository.findById(USER_ID)).willReturn(Optional.of(user));
             given(langRepository.findByCode("EN")).willReturn(lang);
+            given(passwordEncoder.encode("new-secret")).willReturn("encoded-new");
             given(repository.save(user)).willReturn(user);
             given(mapper.entityToResponseDTO(user)).willReturn(expected);
 
             UserResponseDTO result = underTest.updateUser(USER_ID, dto);
 
             assertThat(result).isEqualTo(expected);
-            assertThat(user.getPassword()).isEqualTo("new-secret");
+            assertThat(user.getPassword()).isEqualTo("encoded-new");
         }
 
         @Test
@@ -194,7 +199,7 @@ class UserServiceTest {
         @Test
         void should_throwDatabase_when_nothingChangedAndDtoNotEqual() {
             UserModel user = persistedUser();
-            user.setPassword("same");
+            user.setPassword("encoded-same");
             user.setPfp("same-pfp");
             UserDTO dto = new UserDTO("other@example.com", Optional.of("same"), "Other", "other",
                     Optional.of("same-pfp"), new UserPreferences(false, "EN"));
@@ -202,6 +207,7 @@ class UserServiceTest {
 
             given(repository.findById(USER_ID)).willReturn(Optional.of(user));
             given(langRepository.findByCode("EN")).willReturn(lang);
+            given(passwordEncoder.encode("same")).willReturn("encoded-same");
             given(repository.save(user)).willReturn(user);
 
             assertThatThrownBy(() -> underTest.updateUser(USER_ID, dto))

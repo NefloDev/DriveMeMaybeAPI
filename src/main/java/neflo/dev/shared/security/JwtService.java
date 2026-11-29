@@ -4,14 +4,18 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import neflo.dev.shared.dto.TokenInformation;
+import neflo.dev.shared.exception.UnexpectedException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.*;
 import java.util.function.Function;
 
 @Service
@@ -22,6 +26,8 @@ public class JwtService {
 
     @Value("${security.jwt.expiration-time}")
     private long jwtExpiration;
+
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
@@ -41,12 +47,36 @@ public class JwtService {
         return jwtExpiration;
     }
 
-    public String generateToken(UserDetails userDetails) {
+    public TokenInformation generateToken(UserDetails userDetails) {
         return generateToken(new HashMap<>(), userDetails);
     }
 
-    public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
-        return buildToken(extraClaims, userDetails, jwtExpiration);
+    public TokenInformation generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
+        String jwtToken = buildToken(extraClaims, userDetails, jwtExpiration);
+        String refreshToken = generateRefreshToken();
+
+        return new TokenInformation(jwtToken, refreshToken);
+    }
+
+    public String generateRefreshToken() {
+        byte[] bytes = new byte[64];
+        secureRandom.nextBytes(bytes);
+
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(bytes);
+    }
+
+    public String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e){
+            throw new UnexpectedException("token-hashing", "There was an error authenticating the user", e);
+        }
     }
 
     private String buildToken(Map<String, Object> extraClaims, UserDetails userDetails, long expiration) {

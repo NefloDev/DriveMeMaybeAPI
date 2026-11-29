@@ -79,7 +79,7 @@ class GroupControllerTest {
     @Test
     void should_returnTrips_when_requested() {
         List<TripRequestDTO> expected = List.of(
-                new TripRequestDTO("ana", LocalDate.of(2026, 5, 4), 30, "A", "B", null, UUID.randomUUID()));
+                new TripRequestDTO("ana", LocalDate.of(2026, 5, 4), 30, 120, "A", "B", null, UUID.randomUUID()));
 
         given(service.getGroupTrips(USER_ID, GROUP_ID)).willReturn(expected);
 

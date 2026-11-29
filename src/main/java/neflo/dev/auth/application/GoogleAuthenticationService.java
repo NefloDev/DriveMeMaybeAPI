@@ -4,12 +4,17 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import lombok.extern.slf4j.Slf4j;
 import neflo.dev.auth.api.LoginResponse;
+import neflo.dev.shared.dto.TokenInformation;
 import neflo.dev.shared.exception.UnexpectedException;
 import neflo.dev.shared.exception.ValidationException;
 import neflo.dev.shared.security.JwtService;
+import neflo.dev.user.domain.RefreshTokenModel;
 import neflo.dev.user.domain.UserModel;
 import neflo.dev.user.infrastructure.persistence.UserRepository;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Service
 @Slf4j
@@ -50,10 +55,19 @@ public class GoogleAuthenticationService {
 
         log.info("DriveMeMaybeAPIAPI.Authentication >> Google Login :: Authentication successful");
 
-        String token = jwtService.generateToken(user);
+
+
+        TokenInformation token = jwtService.generateToken(user);
+
+        LocalDateTime now = LocalDateTime.now();
+        user.setRefreshToken(RefreshTokenModel.builder()
+                .tokenHash(jwtService.hashToken(token.refreshToken()))
+                .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
+                .build());
+        userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Google Login :: Token generated");
 
-        return new LoginResponse(token, jwtService.getExpirationTime());
+        return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime());
     }
 
     private UserModel createUser(String email, GoogleIdToken.Payload payload) {

@@ -23,7 +23,6 @@ import java.util.*;
 public class UserModel implements Persistable<UUID>, UserDetails {
 
     @Id
-    @NonNull
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "ID")
     private UUID id;
@@ -49,6 +48,10 @@ public class UserModel implements Persistable<UUID>, UserDetails {
     @OneToOne()
     @JoinColumn(name = "PREF_LANG", referencedColumnName = "ID")
     private LanguagesModel prefLang;
+
+    @OneToOne()
+    @JoinColumn(name = "REFRESH_TOKEN", referencedColumnName = "ID")
+    private RefreshTokenModel refreshToken;
 
     @ManyToMany
     @JoinTable(

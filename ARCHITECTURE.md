@@ -221,4 +221,4 @@ Known quirk: the handler always builds the body with `HttpStatus.NOT_FOUND` whil
 - Creates/updates return HTTP 200 instead of 201 — simpler client handling, less REST-strict.
 - Error body `statusCode`/`statusName` currently hardcode `NOT_FOUND` — clients should rely on the HTTP status line until fixed.
 - No pagination on member/trip lists — fine at current group sizes, will need limits later.
-- No refresh-token rotation — re-issue via `GET /auth/refresh` keeps auth simple at the cost of requiring a still-valid JWT.
+- Refresh tokens rotate: `GET /auth/refresh` validates the presented token hash against the stored session (`USR_REFRESH_TOKENS`) and issues a new JWT + refresh token pair.

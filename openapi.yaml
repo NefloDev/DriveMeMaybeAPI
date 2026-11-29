@@ -60,6 +60,7 @@ paths:
                 default:
                   value:
                     token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZUBleGFtcGxlLmNvbSJ9.signature
+                    refreshToken: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
                     expiresOn: 1789990800000
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -95,6 +96,7 @@ paths:
                 default:
                   value:
                     token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZUBleGFtcGxlLmNvbSJ9.signature
+                    refreshToken: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
                     expiresOn: 1789990800000
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -107,9 +109,22 @@ paths:
       tags: [Authentication]
       summary: Re-issue a token for the current user
       operationId: refreshToken
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            examples:
+              default:
+                value:
+                  userId: 11111111-1111-1111-1111-111111111111
+                  refreshToken: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
       responses:
         '200':
-          description: New token issued.
+          description: New token issued; refresh token rotated.
           content:
             application/json:
               schema:
@@ -118,6 +133,7 @@ paths:
                 default:
                   value:
                     token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZUBleGFtcGxlLmNvbSJ9.signature
+                    refreshToken: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
                     expiresOn: 1789990800000
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -152,6 +168,7 @@ paths:
                 default:
                   value:
                     token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZUBleGFtcGxlLmNvbSJ9.signature
+                    refreshToken: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
                     expiresOn: 1789990800000
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -809,7 +826,8 @@ components:
       description: |
         Send `Authorization: Bearer <token>`. Tokens are issued by
         POST /auth/signup, POST /auth/login and POST /auth/google/login
-        (1 hour lifetime) and can be re-issued via GET /auth/refresh.
+        (1 hour lifetime) and can be re-issued via GET /auth/refresh,
+        which rotates the issued refresh token.
   parameters:
     GroupIdPath:
       name: groupId
@@ -952,17 +970,36 @@ components:
           example: eyJhbGciOiJSUzI1NiIsImtpZCI6IjEyMzQifQ.eyJlbWFpbCI6ImFsaWNlQGV4YW1wbGUuY29tIn0.signature
     LoginResponse:
       type: object
-      description: JWT plus absolute expiry in epoch millis.
-      required: [token, expiresOn]
+      description: JWT plus refresh token and absolute expiry in epoch millis. `refreshToken` is the rotated session token (hashed server-side, replaced on each refresh).
+      required: [token, refreshToken, expiresOn]
       properties:
         token:
           type: string
+          description: JWT (HS256, 1-hour lifetime) issued for the user.
           example: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZUBleGFtcGxlLmNvbSJ9.signature
+        refreshToken:
+          type: string
+          description: Refresh token for the session; re-issue via GET /auth/refresh, which rotates it.
+          example: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
         expiresOn:
           type: integer
           format: int64
           description: Epoch milliseconds when the token expires (issued + 3600000 ms).
           example: 1789990800000
+    RefreshTokenRequest:
+      type: object
+      description: Refresh-token rotation request for GET /auth/refresh.
+      required: [userId, refreshToken]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: User the presented refresh token belongs to.
+          example: 11111111-1111-1111-1111-111111111111
+        refreshToken:
+          type: string
+          description: Active refresh token issued by a login response.
+          example: 6f1c8e2b9a4d47f0b8e2a6c4d3f5a7b9
     GroupDTO:
       type: object
       description: Trip group. `pfp` is optional. `groupMembers` / `groupTrips` are derived counts (members.size() / trips.size()).

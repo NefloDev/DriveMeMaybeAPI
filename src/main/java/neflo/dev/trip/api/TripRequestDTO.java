@@ -7,6 +7,7 @@ public record TripRequestDTO(
         String driver,
         LocalDate date,
         Integer durationMinutes,
+        Integer distanceKm,
         String origin,
         String destination,
         String notes,

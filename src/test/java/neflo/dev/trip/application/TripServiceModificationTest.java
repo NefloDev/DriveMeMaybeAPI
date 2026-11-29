@@ -182,7 +182,6 @@ class TripServiceModificationTest {
 
         given(repository.findById(TRIP_ID)).willReturn(Optional.of(trip));
         given(userRepository.findById(newPassenger.getId())).willReturn(Optional.of(newPassenger));
-        given(userRepository.findById(DRIVER_ID)).willReturn(Optional.of(driver));
         given(repository.save(trip)).willReturn(trip);
         given(mapper.entityToDTO(trip)).willReturn(expected);
 
@@ -203,14 +202,13 @@ class TripServiceModificationTest {
         GroupModel group = groupWith(member, driver, passenger);
         TripModel trip = persistedTrip(driver, passenger, group);
         TripCreateDTO dto = new TripCreateDTO(
-                UUID.fromString("77777777-7777-7777-7777-777777777777"),
+                DRIVER_ID,
                 LocalDate.of(2027, 1, 1), 999, 999,
                 "Timisoara", "Arad", "old",
                 List.of(passenger.getId()));
 
         given(repository.findById(TRIP_ID)).willReturn(Optional.of(trip));
         given(userRepository.findById(passenger.getId())).willReturn(Optional.of(passenger));
-        given(userRepository.findById(dto.driver())).willReturn(Optional.empty());
         given(repository.save(trip)).willReturn(trip);
 
         assertThatThrownBy(() -> underTest.updateTrip(USER_ID, GROUP_ID, TRIP_ID, dto))

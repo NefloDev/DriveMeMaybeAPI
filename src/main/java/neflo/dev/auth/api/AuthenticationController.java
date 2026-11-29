@@ -6,9 +6,7 @@ import neflo.dev.auth.application.AuthenticationService;
 import neflo.dev.auth.application.GoogleAuthenticationService;
 import neflo.dev.user.api.UserDTO;
 import neflo.dev.user.api.UserLoginDTO;
-import neflo.dev.user.domain.UserModel;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RequiredArgsConstructor
@@ -33,9 +31,9 @@ public class AuthenticationController {
     }
 
     @GetMapping("/refresh")
-    public ResponseEntity<LoginResponse> authenticateUser(@AuthenticationPrincipal UserModel user) {
+    public ResponseEntity<LoginResponse> authenticateUser(@RequestBody RefreshTokenRequest request) {
         log.info("DriveMeMaybeAPIAPI.Authentication >> Refresh :: START");
-        return ResponseEntity.ok(authenticationService.refreshToken(user));
+        return ResponseEntity.ok(authenticationService.refreshToken(request));
     }
 
     @PostMapping("/google/login")

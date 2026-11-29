@@ -111,7 +111,7 @@ class GroupServiceQueryTest {
         TripModel trip = TripModel.builder().id(UUID.randomUUID()).date(LocalDate.of(2026, 5, 4)).build();
         trip.setPassengers(new HashSet<>());
         group.setTrips(new HashSet<>(Set.of(trip)));
-        TripRequestDTO dto = new TripRequestDTO("ana", LocalDate.of(2026, 5, 4), 30, "A", "B", null, trip.getId());
+        TripRequestDTO dto = new TripRequestDTO("ana", LocalDate.of(2026, 5, 4), 30, 120, "A", "B", null, trip.getId());
 
         given(repository.findById(GROUP_ID)).willReturn(Optional.of(group));
         given(tripMapper.entityToRequestDTO(trip)).willReturn(dto);

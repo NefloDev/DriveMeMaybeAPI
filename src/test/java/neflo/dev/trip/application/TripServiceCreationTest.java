@@ -207,7 +207,6 @@ class TripServiceCreationTest {
 
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(outsider));
         given(groupRepository.findByIdAndMembers_IdIn(GROUP_ID, List.of(DRIVER_ID))).willReturn(Optional.of(group));
-        given(userRepository.findById(PASSENGER_ID)).willReturn(Optional.of(passenger));
 
         assertThatThrownBy(() -> underTest.createTrip(USER_ID, GROUP_ID, dto(DRIVER_ID, List.of(PASSENGER_ID), 10, 5)))
                 .isInstanceOf(ValidationException.class)

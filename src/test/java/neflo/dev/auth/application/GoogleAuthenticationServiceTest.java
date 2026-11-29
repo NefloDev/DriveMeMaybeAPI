@@ -3,6 +3,7 @@ package neflo.dev.auth.application;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import neflo.dev.auth.api.LoginResponse;
+import neflo.dev.shared.dto.TokenInformation;
 import neflo.dev.shared.exception.UnexpectedException;
 import neflo.dev.shared.exception.ValidationException;
 import neflo.dev.shared.security.JwtService;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class GoogleAuthenticationServiceTest {
@@ -61,13 +63,16 @@ class GoogleAuthenticationServiceTest {
         existing.setTrips(new HashSet<>());
 
         given(userRepository.findByEmail("ana@example.com")).willReturn(Optional.of(existing));
-        given(jwtService.generateToken(existing)).willReturn("jwt");
+        given(jwtService.generateToken(existing)).willReturn(new TokenInformation("jwt", "refresh-token"));
+        given(jwtService.hashToken("refresh-token")).willReturn("stored-hash");
         given(jwtService.getExpirationTime()).willReturn(7L);
 
         LoginResponse result = underTest.authenticate("id-token");
 
         assertThat(result.token()).isEqualTo("jwt");
+        assertThat(result.refreshToken()).isEqualTo("refresh-token");
         assertThat(result.expiresOn()).isEqualTo(7L);
+        assertThat(existing.getRefreshToken().getTokenHash()).isEqualTo("stored-hash");
         then(userRepository).should().findByEmail("ana@example.com");
     }
 
@@ -82,13 +87,15 @@ class GoogleAuthenticationServiceTest {
         saved.setTrips(new HashSet<>());
 
         given(userRepository.save(any(UserModel.class))).willReturn(saved);
-        given(jwtService.generateToken(saved)).willReturn("jwt");
+        given(jwtService.generateToken(saved)).willReturn(new TokenInformation("jwt", "refresh-token"));
+        given(jwtService.hashToken("refresh-token")).willReturn("stored-hash");
         given(jwtService.getExpirationTime()).willReturn(7L);
 
         LoginResponse result = underTest.authenticate("id-token");
 
         assertThat(result.token()).isEqualTo("jwt");
-        then(userRepository).should().save(any(UserModel.class));
+        assertThat(result.refreshToken()).isEqualTo("refresh-token");
+        then(userRepository).should(times(2)).save(any(UserModel.class));
     }
 
     @Test

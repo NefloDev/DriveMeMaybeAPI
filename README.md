@@ -30,7 +30,7 @@ Smoke test — signup and call a protected endpoint:
 curl -X POST http://localhost:8080/auth/signup \
   -H "Content-Type: application/json" \
   -d '{"email":"alice@example.com","password":"secret123","name":"Alice","nickname":"ali"}'
-# -> {"token":"<jwt>","expiresOn":1789990800000}
+# -> {"token":"<jwt>","refreshToken":"<refreshToken>","expiresOn":1789990800000}
 
 curl http://localhost:8080/users/profile \
   -H "Authorization: Bearer <token>"
@@ -90,7 +90,7 @@ See [CONFIGURATION.md](CONFIGURATION.md) for full details.
 
 ### How it works
 
-1. Sign up or log in via `/auth/*` to obtain a JWT (`token`, `expiresOn`).
+1. Sign up or log in via `/auth/*` to obtain a JWT (`token`, `refreshToken`, `expiresOn`); re-issue via `GET /auth/refresh` with refresh-token rotation.
 2. Create a trip group via `POST /groups/group` and share its `groupCode`.
 3. Second user joins via `GET /users/groups/join/{groupCode}`.
 4. Members record trips via `POST /trips/{groupId}/trip` with driver, passengers, and distance and/or duration.
@@ -191,9 +191,9 @@ Base URL: `http://localhost:8080`. All endpoints except `POST /auth/signup`, `PO
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/auth/signup` | Public | Register with `UserDTO`, returns `LoginResponse(token, expiresOn)` |
+| POST | `/auth/signup` | Public | Register with `UserDTO`, returns `LoginResponse(token, refreshToken, expiresOn)` |
 | POST | `/auth/login` | Public | Login with `{email, password}`, returns `LoginResponse` |
-| GET | `/auth/refresh` | Bearer | Re-issue token for current user |
+| GET | `/auth/refresh` | Bearer | Re-issue token for current user with `RefreshTokenRequest` (`userId` + `refreshToken`), rotates refresh token |
 | POST | `/auth/google/login` | Public | Login with `{idToken}`, verifies with Google, returns `LoginResponse` |
 
 ```bash
@@ -271,7 +271,8 @@ curl -X POST http://localhost:8080/trips/<groupId>/trip \
 - Public: `POST /auth/signup`, `POST /auth/login`, `POST /auth/google/login` are `permitAll`. `GET /auth/refresh` and everything else require authentication (`SecurityConfig.java`).
 - Stateless sessions (`SessionCreationPolicy.STATELESS`) with `JwtAuthenticationFilter` before `UsernamePasswordAuthenticationFilter`.
 - Exact header format: `Authorization: Bearer <token>`.
-- Token lifetime: 1 hour (`security.jwt.expiration-time=3600000` ms). Response carries absolute expiry `expiresOn` (epoch millis). No refresh tokens — re-issue via `GET /auth/refresh` with a valid JWT.
+- Token lifetime: 1 hour (`security.jwt.expiration-time=3600000` ms). Responses carry `token`, `refreshToken` and absolute expiry `expiresOn` (epoch millis).
+- Refresh-token rotation: clients re-issue via `GET /auth/refresh` with a `RefreshTokenRequest` body (`userId` + `refreshToken`); the server validates the presented refresh token against the stored hash, then rotates it and returns a new `token`/`refreshToken` pair.
 - Google login verifies `idToken` server-side against `OAUTH2_GOOGLE_CLIENT_ID` audience.
 - Invalid, malformed, or expired JWTs are rejected with HTTP 403 and `authorizationException`.
 

@@ -215,15 +215,14 @@ class GroupServiceTest {
         }
 
         @Test
-        void should_doNothing_when_nonMemberLeaves() {
+        void should_throwValidation_when_nonMemberLeaves() {
             GroupModel group = groupWith(member(OTHER_ID));
 
             given(repository.findById(GROUP_ID)).willReturn(Optional.of(group));
 
-            underTest.leaveGroup(USER_ID, GROUP_ID);
-
-            then(repository).should(never()).save(any());
-            then(repository).should(never()).delete(any());
+            assertThatThrownBy(() -> underTest.leaveGroup(USER_ID, GROUP_ID))
+                    .isInstanceOf(ValidationException.class)
+                    .hasMessageContaining("Non members");
         }
 
         @Test

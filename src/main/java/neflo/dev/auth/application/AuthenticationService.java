@@ -3,17 +3,24 @@ package neflo.dev.auth.application;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import neflo.dev.auth.api.LoginResponse;
+import neflo.dev.auth.api.RefreshTokenRequest;
+import neflo.dev.shared.dto.TokenInformation;
 import neflo.dev.shared.exception.AuthenticationException;
 import neflo.dev.shared.exception.ValidationException;
 import neflo.dev.shared.security.JwtService;
 import neflo.dev.user.api.UserDTO;
 import neflo.dev.user.api.UserLoginDTO;
+import neflo.dev.user.domain.RefreshTokenModel;
 import neflo.dev.user.domain.UserModel;
 import neflo.dev.user.infrastructure.persistence.UserRepository;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -52,10 +59,17 @@ public class AuthenticationService {
         user = userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> SignUp :: Signup successful");
 
-        String jwtToken = jwtService.generateToken(user);
+        TokenInformation token = jwtService.generateToken(user);
+
+        LocalDateTime now = LocalDateTime.now();
+        user.setRefreshToken(RefreshTokenModel.builder()
+                .tokenHash(jwtService.hashToken(token.refreshToken()))
+                .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
+                .build());
+        userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> SignUp :: Token generated");
 
-        return new LoginResponse(jwtToken, jwtService.getExpirationTime());
+        return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime());
     }
 
     public LoginResponse authenticate(UserLoginDTO userLoginDTO) {
@@ -70,17 +84,37 @@ public class AuthenticationService {
 
         UserModel user = userRepository.findByEmail(userLoginDTO.email()).orElseThrow();
 
-        String jwtToken = jwtService.generateToken(user);
+        TokenInformation token = jwtService.generateToken(user);
+
+        LocalDateTime now = LocalDateTime.now();
+        user.setRefreshToken(RefreshTokenModel.builder()
+                .tokenHash(jwtService.hashToken(token.refreshToken()))
+                .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
+                .build());
+        userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Login :: Token generated");
 
-        return new LoginResponse(jwtToken, jwtService.getExpirationTime());
+        return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime());
     }
 
-    public LoginResponse refreshToken(UserModel user) {
-        String jwtToken = jwtService.generateToken(user);
+    public LoginResponse refreshToken(RefreshTokenRequest request) {
+        UserModel user = userRepository.findById(UUID.fromString(request.userId())).orElse(null);
+
+        if (user == null || user.getRefreshToken() == null || !user.getRefreshToken().getTokenHash().equals(jwtService.hashToken(request.refreshToken()))) {
+            throw new AuthenticationException("refresh-token-exception", "There was an issue refreshing the user's session, log in again.");
+        }
+
+        TokenInformation token = jwtService.generateToken(user);
+
+        LocalDateTime now = LocalDateTime.now();
+        user.setRefreshToken(RefreshTokenModel.builder()
+                .tokenHash(jwtService.hashToken(token.refreshToken()))
+                .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
+                .build());
+        userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Refresh :: Token generated");
 
-        return new LoginResponse(jwtToken, jwtService.getExpirationTime());
+        return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime());
     }
 
 }
