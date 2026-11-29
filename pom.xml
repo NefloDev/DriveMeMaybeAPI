@@ -13,7 +13,7 @@
 
     <groupId>neflo.dev</groupId>
     <artifactId>drivememaybeapi</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
     <packaging>war</packaging>
     <name>DriveMeMaybeAPI</name>
     <description>DriveMeMaybeAPI</description>
