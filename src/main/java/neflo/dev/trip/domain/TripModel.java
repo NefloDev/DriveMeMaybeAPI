@@ -28,11 +28,11 @@ public class TripModel implements Persistable<UUID> {
     @Column(name = "ID")
     private UUID id;
 
-    @OneToOne()
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "GRP_ID", referencedColumnName = "ID")
     private GroupModel group;
 
-    @OneToOne()
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "DRIVER", referencedColumnName = "ID")
     private UserModel driver;
 
@@ -54,17 +54,13 @@ public class TripModel implements Persistable<UUID> {
     @Column(name = "NOTES")
     private String notes;
 
-    @ManyToMany(
-            cascade = {
-                    CascadeType.PERSIST,
-                    CascadeType.MERGE
-            }
-    )
+    @ManyToMany
     @JoinTable(
             name = "REL_TRIP_PASSENGERS",
             joinColumns = @JoinColumn(name = "TRP_ID"),
             inverseJoinColumns = @JoinColumn(name = "USR_ID")
     )
+    @Builder.Default
     private Set<UserModel> passengers = new HashSet<>();
 
     @Override
@@ -93,8 +89,6 @@ public class TripModel implements Persistable<UUID> {
 
         return new EqualsBuilder()
                 .append(id, tripModel.id)
-                .append(group, tripModel.group)
-                .append(driver, tripModel.driver)
                 .append(date, tripModel.date)
                 .append(durationMinutes, tripModel.durationMinutes)
                 .append(distanceKm, tripModel.distanceKm)
@@ -108,8 +102,6 @@ public class TripModel implements Persistable<UUID> {
     public int hashCode() {
         return new HashCodeBuilder(17, 37)
                 .append(id)
-                .append(group)
-                .append(driver)
                 .append(date)
                 .append(durationMinutes)
                 .append(distanceKm)
