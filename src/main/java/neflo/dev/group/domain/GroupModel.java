@@ -33,18 +33,15 @@ public class GroupModel implements Persistable<UUID> {
     @Column(name = "GROUP_CODE", nullable = false, unique = true, length = 9)
     private String groupCode;
 
-    @Lob
-    @Column(name = "PFP")
+    @Column(name = "PFP", length = 36)
     private String pfp;
 
-    @OneToMany(
-            cascade = CascadeType.ALL,
-            orphanRemoval = true
-    )
-    @JoinColumn(name = "GRP_ID")
+    @OneToMany(mappedBy = "group")
+    @Builder.Default
     private Set<TripModel> trips = new HashSet<>();
 
     @ManyToMany(mappedBy = "groups")
+    @Builder.Default
     private Set<UserModel> members = new HashSet<>();
 
     @Override

@@ -45,13 +45,13 @@ public class UserModel implements Persistable<UUID>, UserDetails {
     @Column(name = "PREF_DARK_MODE")
     private Boolean prefDarkMode;
 
-    @OneToOne()
-    @JoinColumn(name = "PREF_LANG", referencedColumnName = "ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "PREF_LANG")
     private LanguagesModel prefLang;
 
-    @OneToOne()
-    @JoinColumn(name = "REFRESH_TOKEN", referencedColumnName = "ID")
-    private RefreshTokenModel refreshToken;
+    @Builder.Default
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<RefreshTokenModel> refreshTokens = new HashSet<>();
 
     @ManyToMany
     @JoinTable(
@@ -59,14 +59,25 @@ public class UserModel implements Persistable<UUID>, UserDetails {
             joinColumns = @JoinColumn(name = "USR_ID"),
             inverseJoinColumns = @JoinColumn(name = "GRP_ID")
     )
+    @Builder.Default
     private Set<GroupModel> groups = new HashSet<>();
 
     @ManyToMany(mappedBy = "passengers")
+    @Builder.Default
     private Set<TripModel> trips = new HashSet<>();
 
     @Override
     public boolean isNew() {
         return id == null;
+    }
+
+    public void addRefreshToken(RefreshTokenModel refreshTokenModel) {
+        refreshTokens.add(refreshTokenModel);
+        refreshTokenModel.setUser(this);
+    }
+
+    public void removeRefreshToken(RefreshTokenModel refreshTokenModel) {
+        refreshTokens.remove(refreshTokenModel);
     }
 
     public boolean equalsDto(UserDTO dto) {

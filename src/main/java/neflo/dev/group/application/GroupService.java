@@ -74,18 +74,9 @@ public class GroupService {
 
         mapper.updateEntity(repositoryResponse, dto);
 
-        boolean hasUpdatedPfp = false;
-        if (dto.pfp().isPresent()) {
-            String pfpB64 = dto.pfp().get();
-            if (!pfpB64.equals(repositoryResponse.getPfp())) {
-                hasUpdatedPfp = true;
-                repositoryResponse.setPfp(pfpB64);
-            }
-        }
-
         repositoryResponse = repository.save(repositoryResponse);
 
-        if (!repositoryResponse.equalsDto(dto) && !hasUpdatedPfp) {
+        if (!repositoryResponse.equalsDto(dto)) {
             throw new DatabaseException("group-not-updated", "Group couldn't be updated at the moment, try again later.");
         }
 
@@ -194,10 +185,6 @@ public class GroupService {
                 .name(groupDTO.name())
                 .groupCode(codeGenerator.generate())
                 .build();
-
-        if (groupDTO.pfp().isPresent()) {
-            groupModel.setPfp(groupDTO.pfp().get());
-        }
 
         groupModel = repository.save(groupModel);
 

@@ -22,6 +22,7 @@ public interface UserMapper {
     void updateEntity(@MappingTarget UserModel userModel, UserDTO dto);
 
     @Mapping(target = "preferences", source = "entity")
+    @Mapping(target = "pfp", expression = "java(entity.getPfp() != null ? \"/api/v1/profile-images/\" + entity.getPfp() : null)")
     UserResponseDTO entityToResponseDTO(UserModel entity);
 
     @Mapping(target = "isDarkMode", source = "prefDarkMode")

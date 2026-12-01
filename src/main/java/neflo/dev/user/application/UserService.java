@@ -95,13 +95,7 @@ public class UserService {
             }
         }
 
-        if (dto.pfp().isPresent()) {
-            String pfpB64 = dto.pfp().get();
-            if (!pfpB64.equals(repositoryResponse.getPfp())) {
-                updateCount++;
-                repositoryResponse.setPfp(pfpB64);
-            }
-        }
+        // pfp se gestiona via /api/v1/profile-images/user (endpoint dedicado)
         return updateCount;
     }
 

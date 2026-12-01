@@ -7,7 +7,7 @@ public record UserDTO(
         Optional<String> password,
         String name,
         String nickname,
-        Optional<String> pfp,
+        Optional<String> pfp,  // base64 legacy (opcional), mejor usar /api/v1/profile-images/user
         UserPreferences preferences
 ) {
 }
