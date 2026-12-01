@@ -8,9 +8,13 @@ DriveMeMaybeAPI powers the DriveMeMaybe mobile app. It manages users, trip group
 
 ## Features
 
+- Swagger UI + OpenAPI contract served at `/swagger-ui.html` (spec source: [`openapi.yaml`](openapi.yaml))
 - Email/password signup and login with JWT issuance
 - Google Sign-In via server-side ID-token verification
-- Token refresh for active sessions (`GET /auth/refresh`)
+- Token refresh for active sessions (`POST /auth/refresh`) with refresh-token rotation
+- Logout: clears the current session's refresh token (`POST /auth/logout`)
+- Multiple active sessions per user supported (refresh tokens stored in `USR_REFRESH_TOKENS`)
+- **Profile images: WebP upload, UUID-based storage on local NAS/filesystem, served with cache headers (`GET /api/v1/profile-images/{id}`)**
 - Trip groups with invite-by-code (`groupCode`) creation, update, and leave flow
 - Group responses with derived member and trip counts (`groupMembers`, `groupTrips`)
 - User preferences: dark-mode flag and language, plus preference-filter lookup (`GET /users/prefs`)
@@ -22,7 +26,7 @@ DriveMeMaybeAPI powers the DriveMeMaybe mobile app. It manages users, trip group
 
 ## Screenshots / Demo
 
-No UI — HTTP API. Base URL (development): `http://localhost:8080`. Full contract: [openapi.yaml](openapi.yaml).
+No UI — HTTP API (plus interactive docs). Base URL (development): `http://localhost:8080`. Swagger UI: `http://localhost:8080/swagger-ui.html` · OpenAPI JSON: `http://localhost:8080/v3/api-docs` · Full contract: [openapi.yaml](openapi.yaml).
 
 Smoke test — signup and call a protected endpoint:
 
@@ -30,11 +34,20 @@ Smoke test — signup and call a protected endpoint:
 curl -X POST http://localhost:8080/auth/signup \
   -H "Content-Type: application/json" \
   -d '{"email":"alice@example.com","password":"secret123","name":"Alice","nickname":"ali"}'
-# -> {"token":"<jwt>","refreshToken":"<refreshToken>","expiresOn":1789990800000}
+# -> {"token":"<jwt>","refreshToken":"<refreshToken>","expiresOn":1789990800000,"userId":"<uuid>"}
 
 curl http://localhost:8080/users/profile \
   -H "Authorization: Bearer <token>"
 # -> {"id":"11111111-1111-1111-1111-111111111111","email":"alice@example.com","name":"Alice","nickname":"ali","pfp":null,"preferences":{"isDarkMode":false,"preferredLang":null}}
+
+# Upload user avatar (multipart, WebP only, max 10MB)
+curl -X POST http://localhost:8080/api/v1/profile-images/user \
+  -H "Authorization: Bearer <token>" \
+  -F "file=@avatar.webp;type=image/webp"
+# -> {"avatarUrl":"/api/v1/profile-images/a1b2c3d4-e5f6-7890-abcd-ef1234567890"}
+
+# View avatar in browser
+# http://localhost:8080/api/v1/profile-images/a1b2c3d4-e5f6-7890-abcd-ef1234567890
 ```
 
 ## Requirements
@@ -74,7 +87,7 @@ mvn spring-boot:run
 
 ## Configuration
 
-Brief summary — 5 variables, all read from the environment via `src/main/resources/application.properties`:
+Brief summary — 6 variables, all read from the environment via `src/main/resources/application.properties`:
 
 | Var | Required | Example |
 |-----|----------|---------|
@@ -83,6 +96,7 @@ Brief summary — 5 variables, all read from the environment via `src/main/resou
 | `DATABASE_PASSWORD` | Yes | `secret` |
 | `JWT_SECRET_KEY` | Yes | Base64-encoded 256-bit+ key |
 | `OAUTH2_GOOGLE_CLIENT_ID` | For Google login | `xxx.apps.googleusercontent.com` |
+| `STORAGE_PATH` | Yes (default: `/mnt/nas/images`) | `/mnt/nas/images` (Linux/NAS) or `C:/tmp/drivememaybe/images` (Windows) |
 
 See [CONFIGURATION.md](CONFIGURATION.md) for full details.
 
@@ -90,7 +104,7 @@ See [CONFIGURATION.md](CONFIGURATION.md) for full details.
 
 ### How it works
 
-1. Sign up or log in via `/auth/*` to obtain a JWT (`token`, `refreshToken`, `expiresOn`); re-issue via `GET /auth/refresh` with refresh-token rotation.
+1. Sign up or log in via `/auth/*` to obtain a JWT (`token`, `refreshToken`, `expiresOn`); re-issue via `POST /auth/refresh` with refresh-token rotation.
 2. Create a trip group via `POST /groups/group` and share its `groupCode`.
 3. Second user joins via `GET /users/groups/join/{groupCode}`.
 4. Members record trips via `POST /trips/{groupId}/trip` with driver, passengers, and distance and/or duration.
@@ -115,7 +129,7 @@ Bob     -50 km / -45 min
 
 #### Users
 
-People using the app. A user belongs to many groups and takes part in many trips. Key fields (`UserDTO`): `email`, `password` (optional on update), `name`, `nickname`, optional `pfp`, plus `preferences` (`UserPreferences`: `isDarkMode`, `preferredLang`).
+People using the app. A user belongs to many groups and takes part in many trips. Key fields (`UserDTO`): `email`, `password` (optional on update), `name`, `nickname`, optional `pfp` (legacy base64, deprecated — use `POST /api/v1/profile-images/user`), plus `preferences` (`UserPreferences`: `isDarkMode`, `preferredLang`). The response (`UserResponseDTO`) returns `pfp` as a full URL to the served image: `/api/v1/profile-images/<uuid>`.
 
 ```json
 {
@@ -123,7 +137,7 @@ People using the app. A user belongs to many groups and takes part in many trips
   "password": "secret123",
   "name": "Alice",
   "nickname": "ali",
-  "pfp": "https://example.com/pfp/alice.png",
+  "pfp": "/api/v1/profile-images/a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "preferences": {
     "isDarkMode": true,
     "preferredLang": "EN"
@@ -145,12 +159,12 @@ On update, `preferredLang` is resolved case-insensitively against the languages 
 
 #### Trip groups
 
-Users tracking trips together, joined via a generated `groupCode`. Create payload (`GroupRequestDTO`): `name` (required), `pfp` (optional). Stored shape (`GroupDTO`): `id`, `name`, `groupCode`, derived counts `groupMembers` / `groupTrips`, optional `pfp`.
+Users tracking trips together, joined via a generated `groupCode`. Create payload (`GroupRequestDTO`): `name` (required), `pfp` (optional, legacy base64, deprecated — use `POST /api/v1/profile-images/group/{groupId}`). Stored shape (`GroupDTO`): `id`, `name`, `groupCode`, derived counts `groupMembers` / `groupTrips`, optional `pfp` as full URL: `/api/v1/profile-images/<uuid>`.
 
 ```json
 {
   "name": "Weekend road crew",
-  "pfp": "https://example.com/pfp/group.png"
+  "pfp": "/api/v1/profile-images/f6e7d8c9-b0a1-2345-6789-0fedcba98765"
 }
 ```
 
@@ -185,16 +199,33 @@ Balance (`GroupMemberBalanceDTO`): `nickname`, `timeBalance` (net minutes), `kmB
 
 ### API reference
 
-Base URL: `http://localhost:8080`. All endpoints except `POST /auth/signup`, `POST /auth/login`, `POST /auth/google/login` require `Authorization: Bearer <token>`. For exact paths, see controllers in `src/main/java/neflo/dev/*/api/` (`auth/`, `user/`, `group/`, `trip/`).
+Base URL: `http://localhost:8080`. All endpoints require `Authorization: Bearer <token>` except `POST /auth/signup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, and `POST /auth/google/login`. For exact paths, see controllers in `src/main/java/neflo/dev/*/api/` (`auth/`, `user/`, `group/`, `trip/`, `shared/`).
+
+#### Profile Images — `shared/application/ProfileImageController.java`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/v1/profile-images/{id}` | Bearer | Serve profile image by UUID (WebP, cache headers, ETag) |
+| POST | `/api/v1/profile-images/user` | Bearer | Upload/replace current user's avatar (multipart `file`, WebP only, max 10MB) |
+| DELETE | `/api/v1/profile-images/user` | Bearer | Delete current user's avatar |
+| POST | `/api/v1/profile-images/group/{groupId}` | Bearer | Upload/replace group avatar (multipart `file`, members only) |
+| DELETE | `/api/v1/profile-images/group/{groupId}` | Bearer | Delete group avatar (members only) |
+
+Response format for upload endpoints:
+```json
+{ "avatarUrl": "/api/v1/profile-images/<uuid>" }
+```
+The returned `avatarUrl` is the same URL used in `UserResponseDTO.pfp` and `GroupDTO.pfp`.
 
 #### Auth — `auth/api/AuthenticationController.java`
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/auth/signup` | Public | Register with `UserDTO`, returns `LoginResponse(token, refreshToken, expiresOn)` |
+| POST | `/auth/signup` | Public | Register with `UserDTO`, returns `LoginResponse(token, refreshToken, expiresOn, userId)` |
 | POST | `/auth/login` | Public | Login with `{email, password}`, returns `LoginResponse` |
-| GET | `/auth/refresh` | Bearer | Re-issue token for current user with `RefreshTokenRequest` (`userId` + `refreshToken`), rotates refresh token |
+| POST | `/auth/refresh` | Public | Re-issue token for current user with `RefreshTokenRequest` (`userId` + `refreshToken`); no access token required, refresh token is rotated |
 | POST | `/auth/google/login` | Public | Login with `{idToken}`, verifies with Google, returns `LoginResponse` |
+| POST | `/auth/logout` | Public | Logout current session; clears the stored refresh token (`RefreshTokenRequest`: `userId`, `refreshToken`) |
 
 ```bash
 curl -X POST http://localhost:8080/auth/login \
@@ -268,11 +299,12 @@ curl -X POST http://localhost:8080/trips/<groupId>/trip \
 
 ### Authentication
 
-- Public: `POST /auth/signup`, `POST /auth/login`, `POST /auth/google/login` are `permitAll`. `GET /auth/refresh` and everything else require authentication (`SecurityConfig.java`).
+- Public: `POST /auth/signup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/google/login` are `permitAll`. Everything else requires authentication (`SecurityConfig.java`).
 - Stateless sessions (`SessionCreationPolicy.STATELESS`) with `JwtAuthenticationFilter` before `UsernamePasswordAuthenticationFilter`.
 - Exact header format: `Authorization: Bearer <token>`.
-- Token lifetime: 1 hour (`security.jwt.expiration-time=3600000` ms). Responses carry `token`, `refreshToken` and absolute expiry `expiresOn` (epoch millis).
-- Refresh-token rotation: clients re-issue via `GET /auth/refresh` with a `RefreshTokenRequest` body (`userId` + `refreshToken`); the server validates the presented refresh token against the stored hash, then rotates it and returns a new `token`/`refreshToken` pair.
+- Token lifetime: 1 hour (`security.jwt.expiration-time=3600000` ms). Responses carry `token`, `refreshToken`, `expiresOn` (epoch millis) and `userId`.
+- Refresh-token rotation: clients re-issue via `POST /auth/refresh` with a `RefreshTokenRequest` body (`userId` + `refreshToken`); the server validates the presented refresh token against the stored SHA-256 hash in `USR_REFRESH_TOKENS`, then rotates it (removes old, adds new) and returns a new `token`/`refreshToken` pair.
+- Multiple active sessions per user supported (each device stores its own refresh token).
 - Google login verifies `idToken` server-side against `OAUTH2_GOOGLE_CLIENT_ID` audience.
 - Invalid, malformed, or expired JWTs are rejected with HTTP 403 and `authorizationException`.
 
@@ -295,7 +327,7 @@ Note: the current handler always constructs the body with `HttpStatus.NOT_FOUND`
 | HTTP | When |
 |------|------|
 | 400 | `ValidationException` (`validation-exception`) |
-| 401 | `AuthenticationException` (`authentication-exception`) |
+| 401 | `AuthenticationException` (`authentication-exception`), or refresh failure (`refresh-token-exception` — refresh token missing, unknown user, or hash mismatch; "There was an issue checking the user's session" — client must log in again) |
 | 403 | JWT / filter failures (`JwtException`, `ExpiredJwtException`, `BadCredentialsException` → `authorizationException`) |
 | 404 | `NoEntitiesFoundException` (`no-entities-found`) |
 | 500 | `DatabaseException`, `UnexpectedException`, generic fallback (`generic-exception`) |
@@ -313,6 +345,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for full architecture, modules, dependenc
 | Java | 21 | Programming language |
 | Spring Boot | 4.1.0 | Application framework |
 | Spring Web | via Boot | REST API |
+| Springdoc OpenAPI (`springdoc-openapi-starter-webmvc-ui`) | 3.1.1 | Swagger UI + OpenAPI docs (`/swagger-ui.html`, spec `/v3/api-docs`, `/openapi.yaml`) |
 | Spring Data JPA + JDBC | via Boot | Persistence |
 | Spring Security + OAuth2 Client | via Boot | Auth, JWT filter, Google verification |
 | PostgreSQL driver | via Boot | Relational database |
@@ -329,7 +362,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for full architecture, modules, dependenc
 src/main/java/neflo/dev/     # MainApplication.java, ServletInitializer.java
 src/main/java/neflo/dev/shared/ # exception/, security/, config/, persistence/, dto/
 src/main/java/neflo/dev/auth/ # api/ (controllers + DTOs), application/ (services)
-src/main/java/neflo/dev/user/ # api/, application/, domain/, infrastructure/persistence/, infrastructure/mapper/
+src/main/java/neflo/dev/user/ # api/, application/, domain/ (UserModel, LanguagesModel, RefreshTokenModel), infrastructure/persistence/ (UserRepository, LanguagesRepository, RefreshTokenRepository), infrastructure/mapper/
 src/main/java/neflo/dev/group/ # api/, application/, domain/, infrastructure/persistence/, infrastructure/mapper/
 src/main/java/neflo/dev/trip/ # api/, application/, domain/, infrastructure/persistence/, infrastructure/mapper/
 src/main/resources/          # application.properties, .env.example

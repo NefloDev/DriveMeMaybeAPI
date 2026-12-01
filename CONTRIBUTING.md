@@ -11,7 +11,7 @@ cd DriveMeMaybeAPI
 createdb driveme_maybe
 
 cp src/main/resources/.env.example src/main/resources/.env
-# fill DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD, JWT_SECRET_KEY, OAUTH2_GOOGLE_CLIENT_ID
+# fill DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD, JWT_SECRET_KEY, OAUTH2_GOOGLE_CLIENT_ID, STORAGE_PATH
 # or export them in your shell (see CONFIGURATION.md)
 
 mvn clean install
@@ -76,6 +76,9 @@ mvn test
 mvn clean verify
 # + smoke test curl for changed endpoints, e.g.:
 curl http://localhost:8080/users/profile -H "Authorization: Bearer <token>"
+# Profile image endpoints:
+curl -X POST http://localhost:8080/api/v1/profile-images/user -H "Authorization: Bearer <token>" -F "file=@avatar.webp;type=image/webp"
+curl http://localhost:8080/api/v1/profile-images/<uuid> -H "Authorization: Bearer <token>"
 ```
 
 ## Issue Guidelines

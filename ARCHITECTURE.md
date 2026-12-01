@@ -2,7 +2,11 @@
 
 ## Overview
 
-Layered Spring Boot monolith: mobile/HTTP clients call JWT-secured REST controllers, which delegate to domain services, which persist via Spring Data JPA to PostgreSQL. Google Sign-In is verified server-side; tokens are HS256 JWTs with 1-hour lifetime.
+Layered Spring Boot monolith: mobile/HTTP clients call JWT-secured REST controllers, which delegate to domain services, which persist via Spring Data JPA to PostgreSQL. Google Sign-In is verified server-side; tokens are HS256 JWTs with 1-hour lifetime. Refresh tokens are stored in a dedicated `USR_REFRESH_TOKENS` table and rotate on every refresh.
+
+**Recent changes**:
+- Refresh tokens moved from a single field on `UserModel` to a separate `RefreshTokenModel` entity with its own `RefreshTokenRepository`, enabling multiple active sessions per user and proper token rotation.
+- **Profile images**: WebP upload stored as files on local NAS/filesystem (`STORAGE_PATH`), referenced by UUID in `UserModel.pfp` and `GroupModel.pfp`. Served via `GET /api/v1/profile-images/{id}` with cache headers and ETag. No base64 in DB or JSON responses.
 
 Inferred from code:
 
@@ -28,6 +32,7 @@ flowchart TD
     JWT["security/<br/>JwtService"]
     Errors["exception/<br/>CustomExceptionHandler"]
     JDBC["persistence/<br/>JDBCRepository"]
+    Storage["application/<br/>ImageStorageService<br/>ProfileImageController"]
     JWT -.-> Filter
   end
 
@@ -92,19 +97,20 @@ It fits because the domain is small (users, groups, trips) with clear CRUD-plus-
 src/main/java/neflo/dev/
   MainApplication.java / ServletInitializer.java
   shared/
+    application/     # ImageStorageService, ProfileImageController (profile images)
     exception/       # CustomErrorResponse, CustomExceptionHandler + typed runtime exceptions
     security/        # SecurityConfig, JwtAuthenticationFilter, JwtService
     config/          # DriveMeMaybeAPIConfig
     persistence/     # JDBCRepository (aggregate queries)
     dto/             # YearMonth (cross-feature value object)
   auth/
-    api/             # AuthenticationController, GoogleLoginDTO, LoginResponse
+    api/             # AuthenticationController, GoogleLoginDTO, LoginResponse, RefreshTokenRequest
     application/     # AuthenticationService, GoogleAuthenticationService
   user/
     api/             # UserController + UserDTO, UserResponseDTO, UserLoginDTO, UserPreferences(+Filters), UserRequestDTO
     application/     # UserService
-    domain/          # UserModel, LanguagesModel
-    infrastructure/persistence/  # UserRepository, LanguagesRepository
+    domain/          # UserModel, LanguagesModel, RefreshTokenModel
+    infrastructure/persistence/  # UserRepository, LanguagesRepository, RefreshTokenRepository
     infrastructure/mapper/       # UserMapper (MapStruct)
   group/
     api/             # GroupController + GroupDTO, GroupRequestDTO, GroupMemberDTO, GroupMemberBalanceDTO, GroupInsights(+Request, +PeriodTypes)
@@ -124,11 +130,21 @@ src/main/resources/
 
 ## Modules
 
+### Shared (Profile Images)
+
+- Does: WebP file upload, UUID-based storage on filesystem/NAS, serving with cache headers and ETag, automatic cleanup of old avatars.
+- Key files: `shared/application/ImageStorageService.java`, `shared/application/ProfileImageController.java`, `shared/exception/ImageStorageException.java`.
+- Endpoints: `GET /api/v1/profile-images/{id}`, `POST /api/v1/profile-images/user`, `DELETE /api/v1/profile-images/user`, `POST /api/v1/profile-images/group/{groupId}`, `DELETE /api/v1/profile-images/group/{groupId}`.
+- **Storage**: files under `{STORAGE_PATH}/profiles/{first2}/{uuid}.webp`; DB stores only UUID string (36 chars) in `UserModel.pfp` and `GroupModel.pfp`.
+- **Response**: JSON returns `avatarUrl` (`/api/v1/profile-images/{uuid}`); DTO mappers (`UserMapper`, `GroupMapper`) build full URL from stored UUID.
+
 ### Auth
 
-- Does: signup, email/password login, Google login, token refresh, JWT issuance/validation.
+- Does: signup, email/password login, Google login, token refresh, logout, JWT issuance/validation.
 - Key files: `auth/api/AuthenticationController.java`, `auth/application/` (`AuthenticationService`, `GoogleAuthenticationService`), `shared/security/JwtService`, `shared/security/SecurityConfig.java`, `shared/security/JwtAuthenticationFilter.java`.
-- Endpoints: `POST /auth/signup`, `POST /auth/login`, `GET /auth/refresh`, `POST /auth/google/login`.
+- Endpoints: `POST /auth/signup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/google/login`.
+- **Data model**: `RefreshTokenModel` (entity) + `RefreshTokenRepository` store hashed refresh tokens in `USR_REFRESH_TOKENS`; `UserModel` holds a `Set<RefreshTokenModel>` with `addRefreshToken`/`removeRefreshToken` helpers.
+- **Token rotation**: `POST /auth/refresh` validates presented refresh token against stored hash, then removes the old token and adds a new one (rotation).
 
 ### Users
 
@@ -180,20 +196,21 @@ Balance read (`GET /groups/{groupId}/members/balance`) aggregates trips per memb
 
 ## Persistence
 
-- Entities live in `*/domain/` (`user/domain/UserModel`, `user/domain/LanguagesModel`, `group/domain/GroupModel`, `group/domain/GroupMember`, `trip/domain/TripModel`, `trip/domain/TripPassenger`).
-- `UserModel` holds `PREF_DARK_MODE` plus a `@OneToOne` `PREF_LANG` join to `LanguagesModel` (`USR_PREFS_LANGUAGES`: `ID`, `CODE(2)`, `FORMAL_NAME`).
-- Access via Spring Data JPA (`UserRepository`, `GroupRepository`, `TripRepository`, `LanguagesRepository` with case-insensitive `findByCode`) plus `JDBCRepository` for aggregate queries (balances, insights).
+- Entities live in `*/domain/` (`user/domain/UserModel`, `user/domain/LanguagesModel`, `user/domain/RefreshTokenModel`, `group/domain/GroupModel`, `group/domain/GroupMember`, `trip/domain/TripModel`, `trip/domain/TripPassenger`).
+- `UserModel` holds `PREF_DARK_MODE` plus a `@OneToOne` `PREF_LANG` join to `LanguagesModel` (`USR_PREFS_LANGUAGES`: `ID`, `CODE(2)`, `FORMAL_NAME`) and a `@OneToMany` `refreshTokens` collection to `RefreshTokenModel` (`USR_REFRESH_TOKENS`: `ID`, `USR_ID`, `TOKEN_HASH`, `EXPIRES_AT`, `CREATED_AT`).
+- Access via Spring Data JPA (`UserRepository`, `GroupRepository`, `TripRepository`, `LanguagesRepository`, `RefreshTokenRepository` with case-insensitive `findByCode`) plus `JDBCRepository` for aggregate queries (balances, insights).
 - DDL is JPA-managed (no migration folder in repo).
 - Transaction boundaries live in services; multi-row writes (trip + passengers, group + membership) must be atomic.
 
 ## Security
 
-- Routes (`SecurityConfig`): `POST /auth/**` public; `GET /auth/refresh` authenticated; everything else authenticated.
+- Routes (`SecurityConfig`): `/auth/**` public; everything else authenticated.
 - Stateless sessions; CSRF disabled.
 - CORS allows `GET, POST, PUT, DELETE` with `Authorization, Content-Type` headers.
 - Tokens: HS256 JWT, Base64-decoded `JWT_SECRET_KEY`, 1-hour expiry, subject = username/email.
 - No roles — authorization is membership checks (members-only group/trip access).
 - Secrets come from the environment only.
+- **Refresh tokens**: SHA-256 hashed and stored in `USR_REFRESH_TOKENS`; rotated on every `POST /auth/refresh` (old token removed, new token added).
 
 ## Error Handling
 
@@ -221,4 +238,5 @@ Known quirk: the handler always builds the body with `HttpStatus.NOT_FOUND` whil
 - Creates/updates return HTTP 200 instead of 201 — simpler client handling, less REST-strict.
 - Error body `statusCode`/`statusName` currently hardcode `NOT_FOUND` — clients should rely on the HTTP status line until fixed.
 - No pagination on member/trip lists — fine at current group sizes, will need limits later.
-- Refresh tokens rotate: `GET /auth/refresh` validates the presented token hash against the stored session (`USR_REFRESH_TOKENS`) and issues a new JWT + refresh token pair.
+- Refresh tokens rotate: `POST /auth/refresh` validates the presented token hash against the stored session (`USR_REFRESH_TOKENS`) and issues a new JWT + refresh token pair.
+- Multiple active sessions per user are now supported (previously only one refresh token per user).
