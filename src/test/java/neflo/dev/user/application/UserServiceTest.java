@@ -180,9 +180,10 @@ class UserServiceTest {
         }
 
         @Test
-        void should_updatePfp_when_pfpChanged() {
+        void should_ignorePfpInDto_when_updatingProfile() {
+            // pfp is now handled via /api/v1/profile-images/user endpoint
             UserModel user = persistedUser();
-            UserDTO dto = updateDto(Optional.empty(), Optional.of("new-pfp"));
+            UserDTO dto = updateDto(Optional.empty(), Optional.of("ignored-pfp"));
             LanguagesModel lang = new LanguagesModel(UUID.randomUUID(), "EN", "English");
             UserResponseDTO expected = responseDto();
 
@@ -191,9 +192,11 @@ class UserServiceTest {
             given(repository.save(user)).willReturn(user);
             given(mapper.entityToResponseDTO(user)).willReturn(expected);
 
-            underTest.updateUser(USER_ID, dto);
+            UserResponseDTO result = underTest.updateUser(USER_ID, dto);
 
-            assertThat(user.getPfp()).isEqualTo("new-pfp");
+            assertThat(result).isEqualTo(expected);
+            // pfp should NOT be updated from DTO (handled by dedicated endpoint)
+            assertThat(user.getPfp()).isEqualTo("old-pfp");
         }
 
         @Test

@@ -122,12 +122,13 @@ class GroupServiceTest {
     class Update {
 
         @Test
-        void should_updatePfp_when_pfpChanged() {
+        void should_ignorePfpInDto_when_updatingGroup() {
+            // pfp is now handled via /api/v1/profile-images/group/{groupId} endpoint
             UserModel user = member(USER_ID);
             GroupModel group = groupWith(user);
             group.setPfp("old");
-            GroupDTO input = dto("Riders", Optional.of("new-pfp"));
-            GroupDTO expected = dto("Riders", Optional.of("new-pfp"));
+            GroupDTO input = dto("Riders", Optional.of("ignored-pfp"));
+            GroupDTO expected = dto("Riders", Optional.of("old"));
 
             given(repository.findById(GROUP_ID)).willReturn(Optional.of(group));
             given(repository.save(group)).willReturn(group);
@@ -136,39 +137,26 @@ class GroupServiceTest {
             GroupDTO result = underTest.updateGroup(USER_ID, GROUP_ID, input);
 
             assertThat(result).isEqualTo(expected);
-            assertThat(group.getPfp()).isEqualTo("new-pfp");
+            // pfp should NOT be updated from DTO (handled by dedicated endpoint)
+            assertThat(group.getPfp()).isEqualTo("old");
         }
 
         @Test
-        void should_keepPfp_when_sameValue() {
-            UserModel user = member(USER_ID);
-            GroupModel group = groupWith(user);
-            group.setPfp("same");
-            GroupDTO input = dto("Riders", Optional.of("same"));
-
-            given(repository.findById(GROUP_ID)).willReturn(Optional.of(group));
-            given(repository.save(group)).willReturn(group);
-            given(mapper.entityToDTO(group)).willReturn(input);
-
-            underTest.updateGroup(USER_ID, GROUP_ID, input);
-
-            assertThat(group.getPfp()).isEqualTo("same");
-        }
-
-        @Test
-        void should_throwDatabase_when_nameChangedWithoutPfpUpdate() {
+        void should_updateName_when_changed() {
             UserModel user = member(USER_ID);
             GroupModel group = groupWith(user);
             group.setName("Old");
-            group.setPfp("pfp");
-            GroupDTO input = dto("Completely different", Optional.empty());
+            GroupDTO input = dto("New Name", Optional.empty());
+            GroupDTO expected = dto("New Name", Optional.of("pfp"));
 
             given(repository.findById(GROUP_ID)).willReturn(Optional.of(group));
             given(repository.save(group)).willReturn(group);
+            given(mapper.entityToDTO(group)).willReturn(expected);
 
-            assertThatThrownBy(() -> underTest.updateGroup(USER_ID, GROUP_ID, input))
-                    .isInstanceOf(DatabaseException.class)
-                    .hasMessageContaining("couldn't be updated");
+            GroupDTO result = underTest.updateGroup(USER_ID, GROUP_ID, input);
+
+            assertThat(result).isEqualTo(expected);
+            assertThat(group.getName()).isEqualTo("New Name");
         }
 
         @Test

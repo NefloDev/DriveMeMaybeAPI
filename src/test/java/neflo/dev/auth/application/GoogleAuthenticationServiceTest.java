@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,7 +59,7 @@ class GoogleAuthenticationServiceTest {
     void should_authenticate_when_existingUser() throws GeneralSecurityException, IOException {
         givenValidPayload("ana@example.com", true);
         given(verifier.verify("id-token")).willReturn(googleIdToken);
-        UserModel existing = UserModel.builder().email("ana@example.com").name("Ana").build();
+        UserModel existing = UserModel.builder().id(UUID.randomUUID()).email("ana@example.com").name("Ana").build();
         existing.setGroups(new HashSet<>());
         existing.setTrips(new HashSet<>());
 
@@ -72,7 +73,9 @@ class GoogleAuthenticationServiceTest {
         assertThat(result.token()).isEqualTo("jwt");
         assertThat(result.refreshToken()).isEqualTo("refresh-token");
         assertThat(result.expiresOn()).isEqualTo(7L);
-        assertThat(existing.getRefreshToken().getTokenHash()).isEqualTo("stored-hash");
+        assertThat(result.userId()).isEqualTo(existing.getId().toString());
+        assertThat(existing.getRefreshTokens()).hasSize(1);
+        assertThat(existing.getRefreshTokens().iterator().next().getTokenHash()).isEqualTo("stored-hash");
         then(userRepository).should().findByEmail("ana@example.com");
     }
 
@@ -82,7 +85,7 @@ class GoogleAuthenticationServiceTest {
         given(payload.get("name")).willReturn("New User");
         given(verifier.verify("id-token")).willReturn(googleIdToken);
         given(userRepository.findByEmail("new@example.com")).willReturn(Optional.empty());
-        UserModel saved = UserModel.builder().email("new@example.com").name("New User").build();
+        UserModel saved = UserModel.builder().id(UUID.randomUUID()).email("new@example.com").name("New User").build();
         saved.setGroups(new HashSet<>());
         saved.setTrips(new HashSet<>());
 
@@ -95,6 +98,7 @@ class GoogleAuthenticationServiceTest {
 
         assertThat(result.token()).isEqualTo("jwt");
         assertThat(result.refreshToken()).isEqualTo("refresh-token");
+        assertThat(result.userId()).isEqualTo(saved.getId().toString());
         then(userRepository).should(times(2)).save(any(UserModel.class));
     }
 

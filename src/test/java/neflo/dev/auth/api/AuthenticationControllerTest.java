@@ -33,7 +33,7 @@ class AuthenticationControllerTest {
     void should_signup_when_dtoGiven() {
         UserDTO dto = new UserDTO("ana@example.com", Optional.of("secret"), "Ana", "ana", Optional.empty(),
                 new UserPreferences(false, "EN"));
-        LoginResponse expected = new LoginResponse("jwt", "refresh-token", 1L);
+        LoginResponse expected = new LoginResponse("jwt", "refresh-token", 1L, "123");
 
         given(authenticationService.signup(dto)).willReturn(expected);
 
@@ -43,17 +43,17 @@ class AuthenticationControllerTest {
     @Test
     void should_login_when_credentialsGiven() {
         UserLoginDTO dto = new UserLoginDTO("ana@example.com", "secret");
-        LoginResponse expected = new LoginResponse("jwt", "refresh-token", 1L);
+        LoginResponse expected = new LoginResponse("jwt", "refresh-token", 1L, "123");
 
         given(authenticationService.authenticate(dto)).willReturn(expected);
 
-        assertThat(underTest.authenticateUser(dto).getBody()).isEqualTo(expected);
+        assertThat(underTest.login(dto).getBody()).isEqualTo(expected);
     }
 
     @Test
     void should_refresh_when_requestGiven() {
         RefreshTokenRequest request = new RefreshTokenRequest(UUID.randomUUID().toString(), "raw-refresh");
-        LoginResponse expected = new LoginResponse("refreshed", "new-refresh", 2L);
+        LoginResponse expected = new LoginResponse("refreshed", "new-refresh", 2L, "123");
 
         given(authenticationService.refreshToken(request)).willReturn(expected);
 
@@ -62,7 +62,7 @@ class AuthenticationControllerTest {
 
     @Test
     void should_loginWithGoogle_when_tokenGiven() {
-        LoginResponse expected = new LoginResponse("google-jwt", "refresh-token", 3L);
+        LoginResponse expected = new LoginResponse("google-jwt", "refresh-token", 3L, "123");
 
         given(googleAuthenticationService.authenticate("google-id-token")).willReturn(expected);
 
