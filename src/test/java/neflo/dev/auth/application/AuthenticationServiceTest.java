@@ -68,6 +68,10 @@ class AuthenticationServiceTest {
                 new UserPreferences(false, "EN"), profileImage);
     }
 
+    private static UserSignupDTO signupDto(Optional<String> password) {
+        return signupDto(password, null);
+    }
+
     private static UserModel persistedUser() {
         UserModel user = UserModel.builder().id(UUID.randomUUID())
                 .email("ana@example.com").name("Ana").nickname("ana").password("encoded").build();
@@ -137,7 +141,7 @@ class AuthenticationServiceTest {
     void should_throwAuthentication_when_emailTaken() {
         given(userRepository.existsByEmail("ana@example.com")).willReturn(true);
 
-        assertThatThrownBy(() -> underTest.signup(signupDto(Optional.of("secret"), Optional.empty())))
+        assertThatThrownBy(() -> underTest.signup(signupDto(Optional.of("secret"))))
                 .isInstanceOf(AuthenticationException.class)
                 .hasMessageContaining("already in use");
 

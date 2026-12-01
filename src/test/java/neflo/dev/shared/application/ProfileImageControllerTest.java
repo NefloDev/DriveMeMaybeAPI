@@ -18,6 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Set;
@@ -59,7 +60,7 @@ class ProfileImageControllerTest {
     private Path testImage;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
         user = UserModel.builder()
                 .id(USER_ID)
                 .email("ana@example.com")
