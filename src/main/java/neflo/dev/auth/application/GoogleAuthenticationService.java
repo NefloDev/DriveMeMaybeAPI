@@ -60,14 +60,14 @@ public class GoogleAuthenticationService {
         TokenInformation token = jwtService.generateToken(user);
 
         LocalDateTime now = LocalDateTime.now();
-        user.setRefreshToken(RefreshTokenModel.builder()
+        user.addRefreshToken(RefreshTokenModel.builder()
                 .tokenHash(jwtService.hashToken(token.refreshToken()))
                 .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
                 .build());
         userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Google Login :: Token generated");
 
-        return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime());
+        return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime(), user.getId().toString());
     }
 
     private UserModel createUser(String email, GoogleIdToken.Payload payload) {
