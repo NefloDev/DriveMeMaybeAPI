@@ -20,13 +20,17 @@ public class RefreshTokenModel {
     @Column(name = "ID")
     private UUID id;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "USR_ID", nullable = false)
+    private UserModel user;
+
     @Column(name = "TOKEN_HASH", nullable = false, unique = true)
     private String tokenHash;
 
-    @Column(name = "EXPIRES_AT", nullable = false)
+    @Column(name = "EXPIRES_AT")
     private Instant expiresAt;
 
-    @Column(name = "CREATED_AT", nullable = false)
+    @Column(name = "CREATED_AT")
     private Instant createdAt;
 
 }
