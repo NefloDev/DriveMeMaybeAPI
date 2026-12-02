@@ -10,6 +10,7 @@ import neflo.dev.shared.exception.ValidationException;
 import neflo.dev.shared.security.JwtService;
 import neflo.dev.user.domain.RefreshTokenModel;
 import neflo.dev.user.domain.UserModel;
+import neflo.dev.user.infrastructure.persistence.RefreshTokenRepository;
 import neflo.dev.user.infrastructure.persistence.UserRepository;
 import org.springframework.stereotype.Service;
 
@@ -21,11 +22,13 @@ import java.time.ZoneOffset;
 public class GoogleAuthenticationService {
 
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final JwtService jwtService;
     private final GoogleIdTokenVerifier verifier;
 
-    public GoogleAuthenticationService(UserRepository userRepository, JwtService jwtService, GoogleIdTokenVerifier verifier) {
+    public GoogleAuthenticationService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository, JwtService jwtService, GoogleIdTokenVerifier verifier) {
         this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.jwtService = jwtService;
         this.verifier = verifier;
     }
@@ -55,15 +58,16 @@ public class GoogleAuthenticationService {
 
         log.info("DriveMeMaybeAPIAPI.Authentication >> Google Login :: Authentication successful");
 
-
-
         TokenInformation token = jwtService.generateToken(user);
 
         LocalDateTime now = LocalDateTime.now();
-        user.addRefreshToken(RefreshTokenModel.builder()
+        RefreshTokenModel refreshTokenModel = RefreshTokenModel.builder()
+                .user(user)
                 .tokenHash(jwtService.hashToken(token.refreshToken()))
                 .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
-                .build());
+                .build();
+        refreshTokenRepository.save(refreshTokenModel);
+        user.addRefreshToken(refreshTokenModel);
         userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Google Login :: Token generated");
 

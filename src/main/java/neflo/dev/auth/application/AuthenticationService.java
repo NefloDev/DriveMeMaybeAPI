@@ -16,6 +16,7 @@ import neflo.dev.user.domain.RefreshTokenModel;
 import neflo.dev.user.domain.UserModel;
 import neflo.dev.user.infrastructure.persistence.RefreshTokenRepository;
 import neflo.dev.user.infrastructure.persistence.UserRepository;
+import org.apache.commons.collections4.ListUtils;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -72,10 +74,14 @@ public class AuthenticationService {
         TokenInformation token = jwtService.generateToken(user);
 
         LocalDateTime now = LocalDateTime.now();
-        user.addRefreshToken(RefreshTokenModel.builder()
+        RefreshTokenModel refreshTokenModel = RefreshTokenModel.builder()
+                .user(user)
                 .tokenHash(jwtService.hashToken(token.refreshToken()))
                 .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
-                .build());
+                .build();
+        refreshTokenRepository.save(refreshTokenModel);
+
+        user.addRefreshToken(refreshTokenModel);
         userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> SignUp :: Token generated");
 
@@ -97,10 +103,13 @@ public class AuthenticationService {
         TokenInformation token = jwtService.generateToken(user);
 
         LocalDateTime now = LocalDateTime.now();
-        user.addRefreshToken(RefreshTokenModel.builder()
+        RefreshTokenModel refreshTokenModel = RefreshTokenModel.builder()
+                .user(user)
                 .tokenHash(jwtService.hashToken(token.refreshToken()))
                 .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
-                .build());
+                .build();
+        refreshTokenRepository.save(refreshTokenModel);
+        user.addRefreshToken(refreshTokenModel);
         userRepository.save(user);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Login :: Token generated");
 
@@ -108,36 +117,52 @@ public class AuthenticationService {
     }
 
     public LoginResponse refreshToken(RefreshTokenRequest request) {
-        RefreshTokenModel refreshTokenModel = refreshTokenRepository.findById(UUID.fromString(request.userId())).orElse(null);
+        List<RefreshTokenModel> refreshTokenList = refreshTokenRepository.findAllByUserId(UUID.fromString(request.userId()));
+        String refreshToken = jwtService.hashToken(request.refreshToken());
 
-        if (refreshTokenModel == null || refreshTokenModel.getUser() == null || !refreshTokenModel.getTokenHash().equals(jwtService.hashToken(request.refreshToken()))) {
+        if (ListUtils.emptyIfNull(refreshTokenList).isEmpty() || refreshTokenList.stream().noneMatch(refresh -> refresh.getTokenHash().equals(refreshToken))) {
             throw new AuthenticationException("refresh-token-exception", "There was an issue checking the user's session.");
         }
+
+        RefreshTokenModel refreshTokenModel = refreshTokenList.stream()
+                .filter(refresh -> refresh.getTokenHash().equals(refreshToken))
+                .findFirst().get();
+
         UserModel user = refreshTokenModel.getUser();
+        user.removeRefreshToken(refreshTokenModel);
 
         TokenInformation token = jwtService.generateToken(user);
 
         LocalDateTime now = LocalDateTime.now();
-        user.addRefreshToken(RefreshTokenModel.builder()
+        RefreshTokenModel newRefreshTokenModel = RefreshTokenModel.builder()
+                .user(user)
                 .tokenHash(jwtService.hashToken(token.refreshToken()))
                 .createdAt(now.toInstant(ZoneOffset.ofHours(1)))
-                .build());
+                .build();
+        refreshTokenRepository.save(newRefreshTokenModel);
         userRepository.save(user);
+        refreshTokenRepository.delete(refreshTokenModel);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Refresh :: Token generated");
 
         return new LoginResponse(token.jwtToken(), token.refreshToken(), jwtService.getExpirationTime(), user.getId().toString());
     }
 
     public void logout(RefreshTokenRequest request) {
-        RefreshTokenModel refreshTokenModel = refreshTokenRepository.findById(UUID.fromString(request.userId())).orElse(null);
+        List<RefreshTokenModel> refreshTokenList = refreshTokenRepository.findAllByUserId(UUID.fromString(request.userId()));
+        String refreshToken = jwtService.hashToken(request.refreshToken());
 
-        if (refreshTokenModel == null || refreshTokenModel.getUser() == null || !refreshTokenModel.getTokenHash().equals(jwtService.hashToken(request.refreshToken()))) {
+        if (ListUtils.emptyIfNull(refreshTokenList).isEmpty() || refreshTokenList.stream().noneMatch(refresh -> refresh.getTokenHash().equals(refreshToken))) {
             throw new AuthenticationException("refresh-token-exception", "There was an issue checking the user's session.");
         }
+
+        RefreshTokenModel refreshTokenModel = refreshTokenList.stream()
+                .filter(refresh -> refresh.getTokenHash().equals(refreshToken))
+                .findFirst().get();
         UserModel user = refreshTokenModel.getUser();
 
         user.removeRefreshToken(refreshTokenModel);
         userRepository.save(user);
+        refreshTokenRepository.delete(refreshTokenModel);
         log.info("DriveMeMaybeAPIAPI.Authentication >> Logout :: Token cleared -- Device's session closed");
     }
 
