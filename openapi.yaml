@@ -9,7 +9,7 @@ info:
     group driving-time insights. Consumed primarily by the DriveMeMaybe mobile app,
     usable by any HTTP client.
     Profile images: WebP upload stored on filesystem (STORAGE_PATH), served with
-    cache headers and ETag via GET /api/v1/profile-images/{uuid}.
+    cache headers and ETag via GET /profile-images/{uuid}.
   license:
     name: GPL-3.0-only
     url: https://www.gnu.org/licenses/gpl-3.0.html
@@ -30,7 +30,7 @@ tags:
   - name: Profile Images
     description: WebP avatar upload, serve with cache headers, automatic cleanup. Stored on filesystem (STORAGE_PATH), referenced by UUID in DB.
 paths:
-  /api/v1/profile-images/{id}:
+  /profile-images/{id}:
     parameters:
       - name: id
         in: path
@@ -76,7 +76,7 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
-  /api/v1/profile-images/user:
+  /profile-images/user:
     post:
       tags: [Profile Images]
       summary: Upload or replace current user's avatar
@@ -143,7 +143,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
-  /api/v1/profile-images/group/{groupId}:
+  /profile-images/group/{groupId}:
     parameters:
       - $ref: '#/components/parameters/GroupIdPath'
     post:

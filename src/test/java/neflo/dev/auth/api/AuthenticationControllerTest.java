@@ -2,16 +2,17 @@ package neflo.dev.auth.api;
 
 import neflo.dev.auth.application.AuthenticationService;
 import neflo.dev.auth.application.GoogleAuthenticationService;
-import neflo.dev.user.api.UserDTO;
 import neflo.dev.user.api.UserLoginDTO;
 import neflo.dev.user.api.UserPreferences;
+import neflo.dev.user.api.UserSignupDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,13 +32,16 @@ class AuthenticationControllerTest {
 
     @Test
     void should_signup_when_dtoGiven() {
-        UserDTO dto = new UserDTO("ana@example.com", Optional.of("secret"), "Ana", "ana", Optional.empty(),
-                new UserPreferences(false, "EN"));
+        UserSignupDTO dto = new UserSignupDTO("ana@example.com", "secret", "Ana", "ana",
+                new UserPreferences(false, "EN"), (MultipartFile) null);
         LoginResponse expected = new LoginResponse("jwt", "refresh-token", 1L, "123");
 
         given(authenticationService.signup(dto)).willReturn(expected);
 
-        assertThat(underTest.registerUser(dto).getBody()).isEqualTo(expected);
+        // Controller expects individual @RequestPart parameters, not a DTO
+        MockMultipartFile emptyFile = new MockMultipartFile("profileImage", "", "image/webp", new byte[0]);
+        assertThat(underTest.registerUser("ana@example.com", "secret", "Ana", "ana",
+                new UserPreferences(false, "EN"), emptyFile).getBody()).isEqualTo(expected);
     }
 
     @Test

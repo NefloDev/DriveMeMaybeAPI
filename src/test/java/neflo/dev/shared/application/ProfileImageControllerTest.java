@@ -2,7 +2,6 @@ package neflo.dev.shared.application;
 
 import neflo.dev.group.domain.GroupModel;
 import neflo.dev.group.infrastructure.persistence.GroupRepository;
-import neflo.dev.shared.exception.ImageStorageException;
 import neflo.dev.user.domain.UserModel;
 import neflo.dev.user.infrastructure.persistence.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,11 +9,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -38,13 +37,13 @@ class ProfileImageControllerTest {
     @Autowired
     MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     ImageStorageService storage;
 
-    @MockBean
+    @MockitoBean
     UserRepository userRepo;
 
-    @MockBean
+    @MockitoBean
     GroupRepository groupRepo;
 
     private static final UUID USER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");

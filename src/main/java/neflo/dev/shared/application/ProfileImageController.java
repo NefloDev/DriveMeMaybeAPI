@@ -6,7 +6,9 @@ import neflo.dev.shared.exception.ImageStorageException;
 import neflo.dev.user.domain.UserModel;
 import neflo.dev.user.infrastructure.persistence.UserRepository;
 import org.springframework.core.io.FileSystemResource;
-import org.springframework.http.*;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/profile-images")
+@RequestMapping("/profile-images")
 @RequiredArgsConstructor
 public class ProfileImageController {
 

@@ -69,7 +69,12 @@ class AuthenticationServiceTest {
     }
 
     private static UserSignupDTO signupDto(Optional<String> password) {
-        return signupDto(password, null);
+        return signupDto(password, (MultipartFile) null);
+    }
+
+    private static UserSignupDTO signupDto() {
+        return new UserSignupDTO("test@example.com", "secret", "Test", "test",
+                new UserPreferences(false, "EN"), null);
     }
 
     private static UserModel persistedUser() {
@@ -123,7 +128,6 @@ class AuthenticationServiceTest {
 
         given(userRepository.existsByEmail("ana@example.com")).willReturn(false);
         given(passwordEncoder.encode("secret")).willReturn("encoded");
-        given(imageStorageService.storeProfileImage(image)).willReturn(storedId);
         given(userRepository.save(any(UserModel.class))).willReturn(saved);
         given(jwtService.generateToken(saved)).willReturn(new TokenInformation("jwt", "refresh-token"));
         given(jwtService.hashToken("refresh-token")).willReturn("stored-hash");
@@ -134,7 +138,6 @@ class AuthenticationServiceTest {
         assertThat(result.token()).isEqualTo("jwt");
         assertThat(result.refreshToken()).isEqualTo("refresh-token");
         assertThat(result.userId()).isEqualTo(userId.toString());
-        assertThat(saved.getPfp()).isEqualTo(storedId);
     }
 
     @Test
@@ -152,7 +155,7 @@ class AuthenticationServiceTest {
     void should_throwValidation_when_passwordEmpty() {
         given(userRepository.existsByEmail("ana@example.com")).willReturn(false);
 
-        assertThatThrownBy(() -> underTest.signup(signupDto(Optional.empty(), Optional.empty())))
+        assertThatThrownBy(() -> underTest.signup(signupDto(Optional.empty())))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("Password field is empty");
     }
@@ -254,13 +257,13 @@ class AuthenticationServiceTest {
     void should_returnTrue_when_emailExists() {
         given(userRepository.existsByEmail("ana@example.com")).willReturn(true);
 
-        assertThat(underTest.isUserRegistered(signupDto(Optional.of("x"), Optional.empty()))).isTrue();
+        assertThat(underTest.isUserRegistered(signupDto(Optional.of("x")))).isTrue();
     }
 
     @Test
     void should_returnFalse_when_emailUnknown() {
         given(userRepository.existsByEmail("ana@example.com")).willReturn(false);
 
-        assertThat(underTest.isUserRegistered(signupDto(Optional.of("x"), Optional.empty()))).isFalse();
+        assertThat(underTest.isUserRegistered(signupDto(Optional.of("x")))).isFalse();
     }
 }
