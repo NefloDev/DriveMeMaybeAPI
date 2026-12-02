@@ -95,7 +95,6 @@ public class UserService {
             }
         }
 
-        // pfp se gestiona via /api/v1/profile-images/user (endpoint dedicado)
         return updateCount;
     }
 

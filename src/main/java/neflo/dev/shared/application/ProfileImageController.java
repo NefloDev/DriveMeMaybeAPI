@@ -10,6 +10,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -41,20 +42,20 @@ public class ProfileImageController {
     }
 
     @PostMapping(value = "/user", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> updateUserAvatar(@RequestParam MultipartFile file, Authentication auth) {
-        UUID userId = getUserId(auth);
+    public ResponseEntity<?> updateUserAvatar(@RequestParam MultipartFile file) {
+        UUID userId = getCurrentUserId();
         return userRepo.findById(userId).map(user -> {
             storage.delete(user.getPfp());
             String id = storage.storeProfileImage(file);
             user.setPfp(id);
             userRepo.save(user);
-            return ResponseEntity.ok(Map.of("avatarUrl", "/api/v1/profile-images/" + id));
+            return ResponseEntity.ok(Map.of("avatarUrl", "/profile-images/" + id));
         }).orElseThrow(() -> new ImageStorageException("user-not-found", "User not found"));
     }
 
     @DeleteMapping("/user")
-    public ResponseEntity<?> deleteUserAvatar(Authentication auth) {
-        UUID userId = getUserId(auth);
+    public ResponseEntity<?> deleteUserAvatar() {
+        UUID userId = getCurrentUserId();
         return userRepo.findById(userId).map(user -> {
             storage.delete(user.getPfp());
             user.setPfp(null);
@@ -65,9 +66,8 @@ public class ProfileImageController {
 
     @PostMapping(value = "/group/{groupId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateGroupAvatar(@PathVariable UUID groupId,
-                                                @RequestParam MultipartFile file,
-                                                Authentication auth) {
-        UUID userId = getUserId(auth);
+                                                @RequestParam MultipartFile file) {
+        UUID userId = getCurrentUserId();
         return groupRepo.findById(groupId)
                 .filter(g -> g.getMembers().stream().anyMatch(m -> m.getId().equals(userId)))
                 .map(group -> {
@@ -75,14 +75,14 @@ public class ProfileImageController {
                     String id = storage.storeProfileImage(file);
                     group.setPfp(id);
                     groupRepo.save(group);
-                    return ResponseEntity.ok(Map.of("avatarUrl", "/api/v1/profile-images/" + id));
+                    return ResponseEntity.ok(Map.of("avatarUrl", "/profile-images/" + id));
                 })
                 .orElseThrow(() -> new ImageStorageException("group-not-found", "Group not found or access denied"));
     }
 
     @DeleteMapping("/group/{groupId}")
-    public ResponseEntity<?> deleteGroupAvatar(@PathVariable UUID groupId, Authentication auth) {
-        UUID userId = getUserId(auth);
+    public ResponseEntity<?> deleteGroupAvatar(@PathVariable UUID groupId) {
+        UUID userId = getCurrentUserId();
         return groupRepo.findById(groupId)
                 .filter(g -> g.getMembers().stream().anyMatch(m -> m.getId().equals(userId)))
                 .map(group -> {
@@ -94,7 +94,11 @@ public class ProfileImageController {
                 .orElseThrow(() -> new ImageStorageException("group-not-found", "Group not found or access denied"));
     }
 
-    private UUID getUserId(Authentication auth) {
+    private UUID getCurrentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            throw new ImageStorageException("unauthenticated", "User not authenticated");
+        }
         String email = auth.getName();
         return userRepo.findByEmail(email)
                 .map(UserModel::getId)

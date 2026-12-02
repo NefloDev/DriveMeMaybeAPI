@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
@@ -172,6 +173,14 @@ class UserServiceTest {
             given(passwordEncoder.encode("new-secret")).willReturn("encoded-new");
             given(repository.save(user)).willReturn(user);
             given(mapper.entityToResponseDTO(user)).willReturn(expected);
+            doAnswer(inv -> {
+                        UserModel u = inv.getArgument(0);
+                        UserDTO d = inv.getArgument(1);
+                        if (d.name() != null) u.setName(d.name());
+                        if (d.nickname() != null) u.setNickname(d.nickname());
+                        if (d.preferences() != null) u.setPrefDarkMode(d.preferences().isDarkMode());
+                        return null;
+                    }).when(mapper).updateEntity(any(UserModel.class), any(UserDTO.class));
 
             UserResponseDTO result = underTest.updateUser(USER_ID, dto);
 
@@ -181,7 +190,7 @@ class UserServiceTest {
 
         @Test
         void should_ignorePfpInDto_when_updatingProfile() {
-            // pfp is now handled via /api/v1/profile-images/user endpoint
+            // pfp is now handled via /profile-images/user endpoint
             UserModel user = persistedUser();
             UserDTO dto = updateDto(Optional.empty(), Optional.of("ignored-pfp"));
             LanguagesModel lang = new LanguagesModel(UUID.randomUUID(), "EN", "English");
@@ -191,6 +200,14 @@ class UserServiceTest {
             given(langRepository.findByCode("EN")).willReturn(lang);
             given(repository.save(user)).willReturn(user);
             given(mapper.entityToResponseDTO(user)).willReturn(expected);
+            doAnswer(inv -> {
+                        UserModel u = inv.getArgument(0);
+                        UserDTO d = inv.getArgument(1);
+                        if (d.name() != null) u.setName(d.name());
+                        if (d.nickname() != null) u.setNickname(d.nickname());
+                        if (d.preferences() != null) u.setPrefDarkMode(d.preferences().isDarkMode());
+                        return null;
+                    }).when(mapper).updateEntity(any(UserModel.class), any(UserDTO.class));
 
             UserResponseDTO result = underTest.updateUser(USER_ID, dto);
 
@@ -212,6 +229,14 @@ class UserServiceTest {
             given(langRepository.findByCode("EN")).willReturn(lang);
             given(passwordEncoder.encode("same")).willReturn("encoded-same");
             given(repository.save(user)).willReturn(user);
+            doAnswer(inv -> {
+                        UserModel u = inv.getArgument(0);
+                        UserDTO d = inv.getArgument(1);
+                        if (d.name() != null) u.setName(d.name());
+                        if (d.nickname() != null) u.setNickname(d.nickname());
+                        if (d.preferences() != null) u.setPrefDarkMode(d.preferences().isDarkMode());
+                        return null;
+                    }).when(mapper).updateEntity(any(UserModel.class), any(UserDTO.class));
 
             assertThatThrownBy(() -> underTest.updateUser(USER_ID, dto))
                     .isInstanceOf(DatabaseException.class)

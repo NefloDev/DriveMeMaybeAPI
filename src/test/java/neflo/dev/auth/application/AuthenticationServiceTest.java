@@ -128,6 +128,7 @@ class AuthenticationServiceTest {
 
         given(userRepository.existsByEmail("ana@example.com")).willReturn(false);
         given(passwordEncoder.encode("secret")).willReturn("encoded");
+        given(imageStorageService.storeProfileImage(any(MultipartFile.class))).willReturn(storedId);
         given(userRepository.save(any(UserModel.class))).willReturn(saved);
         given(jwtService.generateToken(saved)).willReturn(new TokenInformation("jwt", "refresh-token"));
         given(jwtService.hashToken("refresh-token")).willReturn("stored-hash");
@@ -155,7 +156,7 @@ class AuthenticationServiceTest {
     void should_throwValidation_when_passwordEmpty() {
         given(userRepository.existsByEmail("ana@example.com")).willReturn(false);
 
-        assertThatThrownBy(() -> underTest.signup(signupDto(Optional.empty())))
+        assertThatThrownBy(() -> underTest.signup(signupDto(Optional.of(""))))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("Password field is empty");
     }

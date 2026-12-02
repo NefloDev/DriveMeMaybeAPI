@@ -43,7 +43,7 @@ public class ImageStorageService {
     }
 
     public void delete(String id) {
-        if (id == null) return;
+        if (id == null || id.isBlank()) return;
         try { Files.deleteIfExists(resolvePath(id)); }
         catch (IOException ignored) {}
     }

@@ -4,7 +4,6 @@ import neflo.dev.group.api.GroupDTO;
 import neflo.dev.group.domain.GroupModel;
 import neflo.dev.group.infrastructure.mapper.GroupMapper;
 import neflo.dev.group.infrastructure.persistence.GroupRepository;
-import neflo.dev.shared.exception.DatabaseException;
 import neflo.dev.shared.exception.NoEntitiesFoundException;
 import neflo.dev.shared.exception.ValidationException;
 import neflo.dev.shared.persistence.JDBCRepository;
@@ -29,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 
 // Note: 7 collaborators exceed the max-3-mocks guideline; GroupService is doing
@@ -123,7 +123,7 @@ class GroupServiceTest {
 
         @Test
         void should_ignorePfpInDto_when_updatingGroup() {
-            // pfp is now handled via /api/v1/profile-images/group/{groupId} endpoint
+            // pfp is now handled via /profile-images/group/{groupId} endpoint
             UserModel user = member(USER_ID);
             GroupModel group = groupWith(user);
             group.setPfp("old");
@@ -152,6 +152,12 @@ class GroupServiceTest {
             given(repository.findById(GROUP_ID)).willReturn(Optional.of(group));
             given(repository.save(group)).willReturn(group);
             given(mapper.entityToDTO(group)).willReturn(expected);
+            doAnswer(inv -> {
+                        GroupModel g = inv.getArgument(0);
+                        GroupDTO d = inv.getArgument(1);
+                        if (d.name() != null) g.setName(d.name());
+                        return null;
+                    }).when(mapper).updateEntity(any(GroupModel.class), any(GroupDTO.class));
 
             GroupDTO result = underTest.updateGroup(USER_ID, GROUP_ID, input);
 

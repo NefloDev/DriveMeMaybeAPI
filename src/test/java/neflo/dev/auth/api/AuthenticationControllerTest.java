@@ -11,12 +11,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class AuthenticationControllerTest {
@@ -32,13 +33,11 @@ class AuthenticationControllerTest {
 
     @Test
     void should_signup_when_dtoGiven() {
-        UserSignupDTO dto = new UserSignupDTO("ana@example.com", "secret", "Ana", "ana",
-                new UserPreferences(false, "EN"), (MultipartFile) null);
         LoginResponse expected = new LoginResponse("jwt", "refresh-token", 1L, "123");
 
-        given(authenticationService.signup(dto)).willReturn(expected);
+        // Controller creates UserSignupDTO from @RequestPart params, so use any() to match
+        lenient().when(authenticationService.signup(any(UserSignupDTO.class))).thenReturn(expected);
 
-        // Controller expects individual @RequestPart parameters, not a DTO
         MockMultipartFile emptyFile = new MockMultipartFile("profileImage", "", "image/webp", new byte[0]);
         assertThat(underTest.registerUser("ana@example.com", "secret", "Ana", "ana",
                 new UserPreferences(false, "EN"), emptyFile).getBody()).isEqualTo(expected);

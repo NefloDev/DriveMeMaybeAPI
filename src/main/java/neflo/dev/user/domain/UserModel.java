@@ -87,7 +87,6 @@ public class UserModel implements Persistable<UUID>, UserDetails {
                 .append(email, dto.email())
                 .append(name, dto.name())
                 .append(nickname, dto.nickname())
-                .append(pfp, dto.pfp())
                 .isEquals();
     }
 
